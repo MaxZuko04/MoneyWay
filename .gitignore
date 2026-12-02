@@ -1,0 +1,19 @@
+node_modules/
+dist/
+dev-dist/
+.env
+.env.*
+!.env.example
+.firebase/
+*.log
+
+# Never upload personal budget data
+*.xlsx
+*.xls
+*.csv
+*.pdf
+*.json.bak
+finance-backup-*.json
+
+# Local tool settings
+.claude/settings.local.json
