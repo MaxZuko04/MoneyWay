@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Copy, Pencil, PiggyBank, Info } from 'lucide-react';
 import { useData } from '../store/DataProvider';
 import { PageHeader, MonthPicker, ProgressBar, Dot, Empty } from '../components/ui';
-import { budgetRows, budgetStatus, inMonth, summarize } from '../lib/calc';
+import { budgetRows, budgetStatus, carryOvers, inMonth, summarize } from '../lib/calc';
 import { addMonths, currentMonth, daysInMonth, monthLabel, money, round2, today } from '../lib/format';
 import { GROUP_LABELS, GROUP_SHARE } from '../lib/defaults';
 
@@ -10,11 +10,12 @@ export default function Budget() {
   const { data, saveBudget, notify } = useData();
   const [month, setMonth] = useState(currentMonth());
   const [edit, setEdit] = useState(null);
+  const [roll, setRoll] = useState({});
   useEffect(() => setEdit(null), [month]);
 
   const budget = data.budgets[month];
   const stats = useMemo(() => summarize(inMonth(data.transactions, month), data.catMap), [data, month]);
-  const rows = budgetRows(month, data.budgets, data.categories, stats);
+  const rows = budgetRows(month, data.budgets, data.categories, stats, carryOvers(month, data));
   const shown = budget ? rows.filter((r) => r.hasLimit || r.spent > 0) : rows.filter((r) => r.spent > 0);
   const totalLimit = round2(rows.reduce((s, r) => s + r.limit, 0));
   const totalSpent = round2(rows.reduce((s, r) => s + r.spent, 0));
@@ -25,16 +26,17 @@ export default function Budget() {
   }, [data.budgets, month]);
 
   const startEdit = (limits = budget?.limits || {}) => {
+    setRoll({ ...budget?.rollover });
     setEdit(Object.fromEntries(data.categories.filter((c) => c.kind === 'expense' && !c.archived).map((c) => [c.id, limits[c.id] != null ? String(limits[c.id]) : ''])));
   };
   const save = () => {
     const limits = {};
     Object.entries(edit).forEach(([id, v]) => { if (v !== '' && !Number.isNaN(Number(v))) limits[id] = round2(v); });
-    saveBudget(month, limits); setEdit(null); notify('Budget saved');
+    saveBudget(month, limits, roll); setEdit(null); notify('Budget saved');
   };
   const copyPrevious = () => {
     if (budget && !confirm(`Replace the ${monthLabel(month)} budget with ${monthLabel(previous)}’s limits?`)) return;
-    saveBudget(month, { ...data.budgets[previous].limits }); notify(`Copied from ${monthLabel(previous)}`); };
+    saveBudget(month, { ...data.budgets[previous].limits }, { ...data.budgets[previous].rollover }); notify(`Copied from ${monthLabel(previous)}`); };
 
   // Pace: how much of the month has passed vs how much budget is used.
   const isCurrent = month === currentMonth();
@@ -97,14 +99,20 @@ export default function Budget() {
                 {Object.keys(edit).map((id) => {
                   const c = data.catMap[id];
                   return (
-                    <label key={id} className="flex items-center gap-3 py-2">
+                    <div key={id} className="flex items-center gap-3 py-2">
                       <Dot color={c.color} /><span className="flex-1 text-sm font-medium">{c.name}</span>
+                      <label className="flex items-center gap-1.5 text-xs muted">
+                        <input type="checkbox" className="h-4 w-4 accent-brand-600" checked={Boolean(roll[id])}
+                          onChange={(e) => setRoll({ ...roll, [id]: e.target.checked })} />
+                        Roll over
+                      </label>
                       <span className="text-sm muted">{data.settings.currency}</span>
-                      <input className="input !w-28 text-right tabular" inputMode="decimal" placeholder="—" value={edit[id]}
+                      <input aria-label={`${c.name} limit`} className="input !w-28 text-right tabular" inputMode="decimal" placeholder="—" value={edit[id]}
                         onChange={(e) => setEdit({ ...edit, [id]: e.target.value.replace(/[^\d.]/g, '') })} />
-                    </label>
+                    </div>
                   );
                 })}
+                <p className="py-2 text-xs muted">Roll over adds what is left at the end of this month to next month’s limit.</p>
                 <div className="flex justify-between pt-3 text-sm font-semibold">
                   <span>Total</span><span className="tabular">{money(Object.values(edit).reduce((s, v) => s + (Number(v) || 0), 0))}</span>
                 </div>
@@ -131,6 +139,7 @@ export default function Budget() {
                       </div>
                       <div className={`mt-1 text-xs ${st === 'over' ? 'font-semibold text-red-600 dark:text-red-400' : st === 'warn' ? 'text-amber-700 dark:text-amber-300' : 'muted'}`}>
                         {r.limit > 0 ? (r.left >= 0 ? `${money(r.left)} left` : `${money(-r.left)} over`) : r.spent > 0 ? 'Spent without a budget' : ''}
+                        {r.carried > 0 && ` · includes ${money(r.carried)} rolled over`}
                         {r.limit > 0 && st !== 'ok' && ` · ${Math.round(r.used)}% used`}
                       </div>
                     </div>
