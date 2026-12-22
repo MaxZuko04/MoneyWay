@@ -5,7 +5,7 @@ import {
 } from 'recharts';
 import { useData } from '../store/DataProvider';
 import { PageHeader, MonthPicker, Segmented, Dot, Empty } from '../components/ui';
-import { balanceAt, budgetRows, dailySeries, inMonth, summarize } from '../lib/calc';
+import { balanceAt, budgetRows, carryOvers, dailySeries, inMonth, summarize } from '../lib/calc';
 import { addMonths, currentMonth, dateLabel, daysInMonth, monthLabel, money, round2 } from '../lib/format';
 import { OTHER_COLOR } from '../lib/defaults';
 
@@ -33,7 +33,7 @@ function MonthReport({ month }) {
   const { data } = useData();
   const tx = inMonth(data.transactions, month);
   const s = summarize(tx, data.catMap);
-  const rows = budgetRows(month, data.budgets, data.categories, s).filter((r) => r.spent !== 0 || r.limit > 0).sort((a, b) => b.spent - a.spent);
+  const rows = budgetRows(month, data.budgets, data.categories, s, carryOvers(month, data)).filter((r) => r.spent !== 0 || r.limit > 0).sort((a, b) => b.spent - a.spent);
   const totalBudget = rows.reduce((x, r) => x + r.limit, 0);
 
   // Donut: top 7 categories, the rest folded into "Other".
