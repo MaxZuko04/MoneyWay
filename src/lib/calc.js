@@ -74,9 +74,7 @@ export function upcomingBills(bills, days = 30, fromMonth = currentMonth()) {
   const end = monthOf(`${limit.getFullYear()}-${String(limit.getMonth() + 1).padStart(2, '0')}-01`);
   for (const b of bills) {
     if (b.active === false) continue;
-    const start = b.startMonth && b.startMonth < fromMonth ? b.startMonth :
-fromMonth;
- for (let m = start; m <= end; m = addMonths(m, 1)) {
+    for (let m = fromMonth; m <= end; m = addMonths(m, 1)) {
       const due = billDue(b, m);
       if (!due || b.paid?.[due.period]) continue;
       if (b.startMonth && m < b.startMonth) continue;
