@@ -252,7 +252,7 @@ export default function Settings() {
         <p className="mt-0.5 text-sm muted">Removes every transaction, budget, goal and bill{cloud ? ' from your account on all devices' : ' from this browser'}. Export a backup first.</p>
         <button className="btn-danger mt-3" onClick={() => setShowWipe(true)}><Trash2 size={16} /> Delete everything</button>
       </section>
-      <p className="pb-4 text-center text-xs muted">Finance v1.0 · {data.transactions.length} transactions</p>
+      <p className="pb-4 text-center text-xs muted">Finance v2.0 · {data.transactions.length} transactions</p>
 
       {catForm && <CategoryForm cat={catForm.id ? catForm : { kind: catForm.kind }} onClose={() => setCatForm(null)} />}
       <Modal open={Boolean(pinForm)} onClose={() => setPinForm(null)} title={pinSet ? 'Change PIN' : 'Set a PIN'}
