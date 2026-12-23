@@ -119,7 +119,7 @@ export function DataProvider({ children }) {
     deleteCategory: (id) => run((a) => a.remove('categories', id)),
     saveCategoriesOrder: (cats) => run((a) => a.putMany('categories', cats.map((c, i) => ({ ...c, order: i })))),
 
-    saveBudget: (month, limits) => run((a) => a.put('budgets', { id: month, month, limits })),
+    saveBudget: (month, limits, rollover = {}) => run((a) => a.put('budgets', { id: month, month, limits, rollover })),
 
     saveGoal: (g) => run((a) => a.put('goals', { createdAt: Date.now(), contributions: [], ...g, id: g.id || uid() })),
     deleteGoal: (id) => run((a) => a.remove('goals', id)),

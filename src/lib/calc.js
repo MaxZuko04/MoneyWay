@@ -37,15 +37,35 @@ export function balanceAt(transactions, settings, date = '9999-12-31') {
   return round2(b);
 }
 
-export function budgetRows(month, budgets, categories, stats) {
+/**
+ * Unspent money a category brings into `month` (CR-001).
+ * Rollover switched on in a month passes what is left at the end of it to the next month.
+ * Only completed months count, and overspending is not carried over.
+ */
+export function carryOver(month, categoryId, { budgets, transactions, catMap }, now = currentMonth()) {
+  const prev = addMonths(month, -1);
+  if (prev >= now || !budgets[prev]?.rollover?.[categoryId]) return 0;
+  const prevLimit = budgets[prev]?.limits?.[categoryId];
+  if (prevLimit == null) return 0;
+  const available = prevLimit + carryOver(prev, categoryId, { budgets, transactions, catMap }, now);
+  const spent = Math.max(0, summarize(inMonth(transactions, prev), catMap).byCategory[categoryId] || 0);
+  return Math.max(0, round2(available - spent));
+}
+
+/** Carried-over amount for every category with a limit in `month`, by category id. */
+export const carryOvers = (month, data) =>
+  Object.fromEntries(Object.keys(data.budgets[month]?.limits || {}).map((id) => [id, carryOver(month, id, data)]));
+
+export function budgetRows(month, budgets, categories, stats, carry = {}) {
   const limits = budgets[month]?.limits || {};
   return categories
     .filter((c) => c.kind === 'expense' && (!c.archived || limits[c.id] != null || stats.byCategory[c.id]))
     .map((c) => {
-      const limit = Number(limits[c.id]) || 0;
+      const carried = carry[c.id] || 0;
+      const limit = round2((Number(limits[c.id]) || 0) + carried);
       const spent = round2(stats.byCategory[c.id] || 0);
       const used = limit > 0 ? (spent / limit) * 100 : spent > 0 ? Infinity : 0;
-      return { category: c, limit, spent, left: round2(limit - spent), used, hasLimit: limits[c.id] != null };
+      return { category: c, limit, carried, spent, left: round2(limit - spent), used, hasLimit: limits[c.id] != null };
     });
 }
 
@@ -74,7 +94,9 @@ export function upcomingBills(bills, days = 30, fromMonth = currentMonth()) {
   const end = monthOf(`${limit.getFullYear()}-${String(limit.getMonth() + 1).padStart(2, '0')}-01`);
   for (const b of bills) {
     if (b.active === false) continue;
-    for (let m = fromMonth; m <= end; m = addMonths(m, 1)) {
+    // Start from the bill's first month so unpaid bills from earlier months stay visible.
+    const start = b.startMonth && b.startMonth < fromMonth ? b.startMonth : fromMonth;
+    for (let m = start; m <= end; m = addMonths(m, 1)) {
       const due = billDue(b, m);
       if (!due || b.paid?.[due.period]) continue;
       if (b.startMonth && m < b.startMonth) continue;

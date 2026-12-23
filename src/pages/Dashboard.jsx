@@ -6,7 +6,7 @@ import { useAuth } from '../store/AuthProvider';
 import { Stat, ProgressBar, Dot, Empty } from '../components/ui';
 import TransactionList from '../components/TransactionList';
 import TransactionForm from '../components/TransactionForm';
-import { balanceAt, budgetRows, budgetStatus, goalProgress, inMonth, summarize, upcomingBills } from '../lib/calc';
+import { balanceAt, budgetRows, budgetStatus, carryOvers, goalProgress, inMonth, summarize, upcomingBills } from '../lib/calc';
 import { currentMonth, dateLabel, money, monthLabel, round2 } from '../lib/format';
 
 export default function Dashboard() {
@@ -17,15 +17,15 @@ export default function Dashboard() {
 
   const v = useMemo(() => {
     const stats = summarize(inMonth(data.transactions, month), data.catMap);
-    const rows = budgetRows(month, data.budgets, data.categories, stats).filter((r) => r.limit > 0 || r.spent > 0);
+    const rows = budgetRows(month, data.budgets, data.categories, stats, carryOvers(month, data)).filter((r) => r.limit > 0 || r.spent > 0);
     const totalBudget = round2(rows.reduce((s, r) => s + r.limit, 0));
     const bills = upcomingBills(data.bills, 30);
     const goalsSaved = round2(data.goals.reduce((s, g) => s + goalProgress(g).saved, 0));
     const alerts = [
       ...rows.filter((r) => budgetStatus(r) === 'over' && r.limit > 0).map((r) => ({ tone: 'red', text: `${r.category.name} is over budget by ${money(-r.left)}` })),
       ...rows.filter((r) => budgetStatus(r) === 'over' && r.limit <= 0).map((r) => ({ tone: 'amber', text: `${r.category.name}: ${money(r.spent)} spent with no budget set` })),
-      ...rows.filter((r) => budgetStatus(r) === 'warn').map((r) => ({ tone: 'amber', text: `${r.category.name} has used ${Math.round(r.used)}% of its budget` })),
-      ...bills.filter((b) => b.daysLeft < 0).map((b) => ({ tone: 'red', text: `${b.bill.name} (${money(b.bill.amount)}) was due ${dateLabel(b.date)}` })),
+      ...rows.filter((r) => budgetStatus(r) === 'warn').map((r) => ({ tone: 'amber', text: `${r.category.name} has used ${Math.round(r.used)}% of its budget${r.carried > 0 ? ` (includes ${money(r.carried)} rolled over)` : ''}` })),
+      ...bills.filter((b) => b.daysLeft < 0).map((b) => ({ tone: 'red', text: `${b.bill.name} (${money(b.bill.amount)}) is ${-b.daysLeft} day${b.daysLeft < -1 ? 's' : ''} overdue (due ${dateLabel(b.date)})` })),
       ...bills.filter((b) => b.daysLeft >= 0 && b.daysLeft <= 3).map((b) => ({ tone: 'amber', text: `${b.bill.name} (${money(b.bill.amount)}) is due ${b.daysLeft === 0 ? 'today' : `in ${b.daysLeft} day${b.daysLeft > 1 ? 's' : ''}`}` })),
     ];
     return { stats, rows, totalBudget, bills, goalsSaved, alerts, balance: balanceAt(data.transactions, data.settings) };
