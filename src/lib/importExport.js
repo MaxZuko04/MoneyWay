@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import { monthOf, round2, toISODate, monthLabel, addMonths } from './format';
 import { PALETTE, slug } from './defaults';
+import { BACKUP_VERSION, migrateBackup } from './backup';
 import { balanceAt, budgetRows, isPayback, summarize, inMonth } from './calc';
 
 // ---------------------------------------------------------------------------
@@ -167,7 +168,7 @@ function parseBackup(text) {
   let j;
   try { j = JSON.parse(text); } catch { throw new Error('This is not a valid backup file.'); }
   if (j?.app !== 'finance' || !j.data) throw new Error('This JSON file is not a Finance backup.');
-  const d = j.data;
+  const d = migrateBackup(j);
   const settings = (d.meta || []).find((m) => m.id === 'settings');
   return {
     kind: 'backup', exportedAt: j.exportedAt,
@@ -237,7 +238,7 @@ export function exportCSV(data) {
 }
 
 export function exportBackup(raw) {
-  const payload = { app: 'finance', version: 1, exportedAt: new Date().toISOString(), data: raw };
+  const payload = { app: 'finance', version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data: raw };
   download(new Blob([JSON.stringify(payload)], { type: 'application/json' }), `finance-backup-${stamp()}.json`);
 }
 
